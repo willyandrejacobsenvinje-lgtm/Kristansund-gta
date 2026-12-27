@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 const palette=['#bcc8ca','#d1be9d','#a0a7a5','#b7aca0','#d4d3c8','#ad9a79','#c4b7be'];
-const roadMaterial=new THREE.MeshStandardMaterial({color:0x555c60,roughness:.98,side:THREE.DoubleSide});
-const markMaterial=new THREE.MeshBasicMaterial({color:0xd4cfad,side:THREE.DoubleSide});
+const roadMaterial=new THREE.MeshStandardMaterial({color:0x555c60,roughness:.98,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+const markMaterial=new THREE.MeshBasicMaterial({color:0xd4cfad,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const wallMaterials=palette.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.94}));
 const waterMaterial=new THREE.MeshStandardMaterial({color:0x355e71,roughness:.62,side:THREE.DoubleSide});
 const terrainMaterial=new THREE.MeshStandardMaterial({color:0x778b70,roughness:1});

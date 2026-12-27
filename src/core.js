@@ -144,3 +144,30 @@ export function automaticGear(state,input){
  if(state.speed>.3||input.forward)return 'D';
  return 'N';
 }
+
+// Visual-only interpolation between physics snapshots. Authoritative positions and
+// collisions remain in the simulation. Angle interpolation follows the shortest arc.
+export function interpolateVehicle(a,b,alpha){
+ const t=Math.max(0,Math.min(1,alpha)),mix=(x,y)=>x+(y-x)*t;
+ const angle=(x,y)=>x+Math.atan2(Math.sin(y-x),Math.cos(y-x))*t;
+ return {...b,x:mix(a.x,b.x),z:mix(a.z,b.z),yaw:angle(a.yaw,b.yaw),speed:mix(a.speed||0,b.speed||0)};
+}
+export function createPoseBuffer(maxSamples=16){
+ let frames=[];
+ function reset(state,time){frames=[{time,state:{...state}}];}
+ function push(state,time){
+  if(!frames.length){reset(state,time);return;}
+  const last=frames[frames.length-1];
+  if(time<=last.time){frames[frames.length-1]={time:last.time,state:{...state}};return;}
+  frames.push({time,state:{...state}});while(frames.length>maxSamples)frames.shift();
+ }
+ function sample(time,delay=20){
+  if(!frames.length)return null;
+  const target=time-delay,first=frames[0],last=frames[frames.length-1];
+  if(target<=first.time)return {...first.state};
+  if(target>=last.time)return {...last.state};
+  for(let i=1;i<frames.length;i++){const a=frames[i-1],b=frames[i];if(target<=b.time)return interpolateVehicle(a.state,b.state,(target-a.time)/(b.time-a.time));}
+  return {...last.state};
+ }
+ return {reset,push,sample};
+}

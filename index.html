@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vinevo OpenWorld — Kristiansund</title>
-<link rel="stylesheet" href="./src/styles.css?v=0.4.4">
+<link rel="stylesheet" href="./src/styles.css?v=0.4.5">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
 <div id="view" aria-label="3D-spillverden"></div>
 <header>
-  <div class="brand"><span class="mark">V</span><div><strong>VINEVO</strong><small>OPENWORLD / KRISTIANSUND · 0.4.4</small></div></div>
+  <div class="brand"><span class="mark">V</span><div><strong>VINEVO</strong><small>OPENWORLD / KRISTIANSUND · 0.4.5</small></div></div>
   <div class="actions"><button id="mouse-look" title="Aktiver fri musekamera" aria-pressed="false">Se rundt</button><button id="camera" title="Bytt kamera (C)">Kamera</button><button id="reset" title="Start på nytt (R)">Start på nytt</button></div>
 </header>
 <aside class="panel" id="map-panel">
@@ -39,6 +39,6 @@
   <div class="map-dialog-footer"><span id="map-coordinate">Spillposisjon</span><span>Gul pil = bilen · © OpenStreetMap</span></div>
 </dialog>
 <noscript>Du må aktivere JavaScript for å spille.</noscript>
-<script type="module">import("./src/main.js?v=0.4.4").catch(error=>{document.getElementById("map-status").textContent="Spillmotoren kunne ikke starte. Oppdater siden og kontroller nettforbindelse og WebGL-støtte."; document.getElementById("street").textContent="Spillmotoren startet ikke"; console.error(error);});</script>
+<script type="module">import("./src/main.js?v=0.4.5").catch(error=>{document.getElementById("map-status").textContent="Spillmotoren kunne ikke starte. Oppdater siden og kontroller nettforbindelse og WebGL-støtte."; document.getElementById("street").textContent="Spillmotoren startet ikke"; console.error(error);});</script>
 </body>
 </html>

@@ -161,3 +161,20 @@ test('reverse starts from zero at ultra-high refresh after the hold delay',()=>{
  for(let i=0;i<360;i++)v=updateVehicle(v,{backward:true},1/360);
  assert.ok(v.speed< -2);
 });
+
+import {interpolateVehicle,createPoseBuffer} from '../src/core.js';
+test('visual interpolation follows shortest angular arc and preserves position endpoints',()=>{
+ const a={x:0,z:0,yaw:Math.PI-.1,speed:0},b={x:10,z:20,yaw:-Math.PI+.1,speed:10};
+ const q=interpolateVehicle(a,b,.5);assert.equal(q.x,5);assert.equal(q.z,10);assert.ok(Math.abs(Math.abs(q.yaw)-Math.PI)<1e-9);assert.equal(q.speed,5);
+ assert.equal(interpolateVehicle(a,b,0).x,0);assert.equal(interpolateVehicle(a,b,1).x,10);
+});
+test('60 Hz physics snapshots give continuous motion at 300 Hz rendering',()=>{
+ const buffer=createPoseBuffer(16);let state={x:0,z:0,yaw:0,speed:10};buffer.reset(state,0);
+ const frames=[];for(let n=1;n<=150;n++){const t=n*1000/300;if(n%5===0){state={...state,x:t/100};buffer.push(state,t);}
+ if(t>40)frames.push(buffer.sample(t,20).x);}
+ for(let i=1;i<frames.length;i++){assert.ok(frames[i]>frames[i-1],'Repeated position at high FPS');assert.ok(Math.abs((frames[i]-frames[i-1])-1/30)<1e-8);}
+});
+test('reset clears old visual samples instead of animating between old and new spawn',()=>{
+ const b=createPoseBuffer();b.reset({x:0,z:0,yaw:0,speed:0},0);b.push({x:100,z:0,yaw:0,speed:20},10);b.reset({x:5,z:2,yaw:1,speed:0},20);
+ assert.equal(b.sample(21,20).x,5);assert.equal(b.sample(21,20).z,2);
+});
