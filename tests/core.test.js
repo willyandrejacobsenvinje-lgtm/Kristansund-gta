@@ -88,3 +88,27 @@ test('keyboard holds two aliases independently and clears input',()=>{
  k.set({key:'ArrowUp'},false);assert.equal(k.read().forward,false);
  k.set({key:'W'},true);k.clear();assert.equal(k.read().forward,false);
 });
+
+import {driveStep,automaticGear} from '../src/core.js';
+test('automatic gear indicates drive demand when car is stopped',()=>{
+ const state={x:0,z:0,yaw:0,speed:0};
+ assert.equal(automaticGear(state,{forward:true}),'D');
+ assert.equal(automaticGear(state,{}),'N');
+ assert.equal(automaticGear(state,{handbrake:true}),'HB');
+});
+test('collision keeps reverse hold progress instead of trapping stopped car',()=>{
+ let s={x:0,z:0,yaw:0,speed:0};let r;
+ // A wall begins just in front of the bumper. Forward movement is blocked.
+ const hit=(x,z)=>z<-.001;
+ r=driveStep(s,{forward:true},.05,hit);
+ assert.equal(r.blocked,true);assert.equal(r.state.speed,0);s=r.state;
+ for(let i=0;i<8;i++){r=driveStep(s,{backward:true},.05,hit);s=r.state;}
+ assert.ok(s.speed<0);assert.ok(s.z>0);
+});
+test('real map spawns safely and advances under throttle for five seconds',()=>{
+ const map=parseMap(JSON.parse(gunzipSync(readFileSync(new URL('../data/kristiansund.json.gz',import.meta.url)))));
+ const start=spawnPoint(map),hit=makeCollisionIndex(map.buildings);let s={...start,speed:0};
+ for(let i=0;i<200;i++)s=driveStep(s,{forward:true},.025,hit).state;
+ assert.ok(Math.hypot(s.x-start.x,s.z-start.z)>20);
+ assert.ok(s.speed>10);
+});

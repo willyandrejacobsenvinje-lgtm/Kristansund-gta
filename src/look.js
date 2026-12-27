@@ -1,4 +1,4 @@
-import {adjustLook} from './core.js?v=0.4.1';
+import {adjustLook} from './core.js?v=0.4.2';
 
 // Mouse pointer-lock with an ordinary drag fallback; touch users can drag the scene too.
 export function createLookControl(canvas,button,hint,isPaused){

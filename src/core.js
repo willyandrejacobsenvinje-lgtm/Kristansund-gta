@@ -123,3 +123,23 @@ export function compassDirection(yaw){
  const dirs=['N','NØ','Ø','SØ','S','SV','V','NV'];
  return dirs[Math.round((((yaw*180/Math.PI)%360)+360)%360/45)%8];
 }
+
+// Resolve one arcade driving step. Preserve a stopped car's reverse-hold timer even
+// if its nose is next to a collision volume; attempt a small tangential slide at walls.
+export function driveStep(state,input,dt,collision,bound=1100){
+ const next=updateVehicle(state,input,dt);
+ const invalid=(x,z)=>Math.abs(x)>bound||Math.abs(z)>bound||collision(x,z);
+ if(!invalid(next.x,next.z))return {state:next,blocked:false};
+ const candidates=[{...next,z:state.z},{...next,x:state.x}].filter(p=>Math.hypot(p.x-state.x,p.z-state.z)>.0001&&!invalid(p.x,p.z));
+ if(candidates.length){
+  candidates.sort((a,b)=>Math.hypot(b.x-state.x,b.z-state.z)-Math.hypot(a.x-state.x,a.z-state.z));
+  return {state:{...candidates[0],speed:next.speed*.45},blocked:true};
+ }
+ return {state:{...state,yaw:next.yaw,travelYaw:next.yaw,speed:0,backwardHold:next.backwardHold},blocked:true};
+}
+export function automaticGear(state,input){
+ if(input.handbrake)return 'HB';
+ if(state.speed<-.3||input.reverse||input.backward&&state.backwardHold>=.30&&state.speed<=.05)return 'R';
+ if(state.speed>.3||input.forward)return 'D';
+ return 'N';
+}
