@@ -5,6 +5,7 @@
 - [x] Basic 3D road and building rendering
 - [x] Keyboard and mobile driving
 - [x] Camera/minimap and basic building collisions
+- [x] GPS-style minimap, named streets and interactive full-screen map
 - [ ] Browser playtest by contributors
 
 ## 0.2 — Better geography

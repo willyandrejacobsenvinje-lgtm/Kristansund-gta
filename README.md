@@ -2,9 +2,9 @@
 
 An original multiplayer open-world concept based on real-world geographic data and community development. This repository is not affiliated with Rockstar Games or Grand Theft Auto, and contains no assets or source code from those games.
 
-## Prototype 0.2 — drive the hills
+## Prototype 0.3 — drive and navigate
 
-A work-in-progress 3D browser prototype with a real OpenStreetMap extract from central Kristiansund. It includes drivable roads, simplified buildings, an approximate coastline, Kartverket elevation on a 10 m game grid, a car with keyboard and touch input, three camera modes, a minimap and basic building collision.
+A work-in-progress 3D browser prototype with a real OpenStreetMap extract from central Kristiansund. It includes drivable roads, simplified buildings, an approximate coastline, Kartverket elevation on a 10 m game grid, a car with keyboard and touch input, three camera modes, a GPS-style following minimap, a zoomable city map with named streets and an in-game position marker, and basic building collision.
 
 ### Run it
 1. Clone or download this repository.
@@ -13,14 +13,15 @@ A work-in-progress 3D browser prototype with a real OpenStreetMap extract from c
 
 Alternatively, enable GitHub Pages in **Settings → Pages → Deploy from a branch → main / (root)**. The repository is a static app; no build step is required. GitHub Pages does not run the planned multiplayer server.
 
-The first visit loads Three.js 0.170.0 from a pinned CDN URL. The included gzip map snapshot loads automatically; if it fails, an explicitly fictional test area remains available. **Last Kristiansund** reloads the snapshot. A supported Overpass JSON file can also be imported.
+The first visit loads Three.js 0.170.0 from a pinned CDN URL. The included gzip map snapshot loads automatically; if it fails, an explicitly fictional test area remains available. The map loads automatically. The optional **Kartdata** menu allows reloading the snapshot or importing an Overpass JSON file.
 
-**Controls**: WASD / arrows; Space to brake; C to change camera; R to reset. Touch buttons on mobile.
+**Controls**: WASD / arrows; Space to brake; C to change camera; M to open the interactive map; R to reset. Touch buttons on mobile.
 
 ### Development
 - `src/core.js`: local geographic coordinates, OSM import, steering and collision model
 - `src/render.js`: Three.js scene geometry and vehicle
 - `src/main.js`: app, device controls, map loading and camera
+- `src/navigation.js`: following minimap, full-screen map and in-game road/location HUD
 - `data/kristiansund.json.gz`: separately licensed OSM source extract
 - `tests/core.test.js`: automated logic tests
 - `docs/ROADMAP.md`: planned online features and collaborative building

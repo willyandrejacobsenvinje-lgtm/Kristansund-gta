@@ -31,3 +31,20 @@ test('Kartverket elevation grid covers full map and includes hills',()=>{
  assert.equal(e.values.length,53361);assert.ok(Math.max(...e.values)>70);assert.ok(h(0,0)>0);
  assert.ok(e.originX<=-1149.99&&e.originX+e.stepX*(e.width-1)>=1149.99);
 });
+
+import {toLatLon,nearestRoad,compassDirection} from '../src/core.js';
+test('navigation converts local coordinates back to geographic coordinates',()=>{
+ const pt={lat:63.11423,lon:7.73104};const local=project(pt.lat,pt.lon);const p=toLatLon(local.x,local.z);
+ assert.ok(Math.abs(p.lat-pt.lat)<1e-9);assert.ok(Math.abs(p.lon-pt.lon)<1e-9);
+});
+test('nearest street finds closest point on a road, not just the endpoints',()=>{
+ const map={roads:[{name:'Testgata',width:6,type:'residential',points:[{x:0,z:0},{x:100,z:0}]},{name:'',points:[{x:0,z:30},{x:100,z:30}]}]};
+ const r=nearestRoad(map,50,3);assert.equal(r.name,'Testgata');assert.equal(r.distance,3);assert.equal(r.x,50);
+ assert.equal(nearestRoad(map,50,29,{namedOnly:true}).name,'Testgata');
+ assert.equal(compassDirection(Math.PI/2),'Ø');assert.equal(compassDirection(-Math.PI/2),'V');
+});
+test('real map includes named roads for navigation',()=>{
+ const map=parseMap(JSON.parse(gunzipSync(readFileSync(new URL('../data/kristiansund.json.gz',import.meta.url)))));
+ const s=spawnPoint(map);const near=nearestRoad(map,s.x,s.z,{namedOnly:true});
+ assert.ok(near?.name);assert.ok(near.distance<65);
+});

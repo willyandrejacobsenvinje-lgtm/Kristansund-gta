@@ -73,3 +73,25 @@ export function vehicleTerrainPose(state,heightAt){
  const roll=Math.atan2(heightAt(state.x+rx*.85,state.z+rz*.85)-heightAt(state.x-rx*.85,state.z-rz*.85),1.7);
  return {y:heightAt(state.x,state.z)+.16,pitch:Math.max(-.5,Math.min(.5,pitch)),roll:Math.max(-.4,Math.min(.4,roll))};
 }
+
+// Camera-independent navigation coordinates: local x east, local z south.
+export function toLatLon(x,z,center=CENTER){
+ return {lat:center.lat-z/111319.49,lon:center.lng+x/(111319.49*Math.cos(center.lat*rad))};
+}
+export function nearestRoad(map,x,z,{namedOnly=false}={}){
+ let best=null,min2=Infinity;
+ for(const r of map.roads){
+  if(namedOnly&&!r.name)continue;
+  for(let i=1;i<r.points.length;i++){
+   const a=r.points[i-1],b=r.points[i],dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;
+   if(!d2)continue;
+   const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/d2)),px=a.x+t*dx,pz=a.z+t*dz,dist2=(x-px)**2+(z-pz)**2;
+   if(dist2<min2){min2=dist2;best={name:r.name||'',type:r.type,width:r.width,x:px,z:pz,distance:Math.sqrt(dist2)};}
+  }
+ }
+ return best;
+}
+export function compassDirection(yaw){
+ const dirs=['N','NØ','Ø','SØ','S','SV','V','NV'];
+ return dirs[Math.round((((yaw*180/Math.PI)%360)+360)%360/45)%8];
+}

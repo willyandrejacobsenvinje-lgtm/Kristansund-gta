@@ -14,18 +14,27 @@
   <div class="actions"><button id="camera" title="Bytt kamera (C)">Kamera</button><button id="reset" title="Start på nytt (R)">Start på nytt</button></div>
 </header>
 <aside class="panel" id="map-panel">
-  <div class="map-header"><span>VERDEN</span><span id="source">Testområde</span></div>
-  <canvas id="minimap" width="180" height="180" aria-label="Minikart"></canvas>
-  <div id="map-status" role="status">Starter motoren …</div>
-  <button id="load-map">Last Kristiansund</button>
-  <label class="file">Importer kartfil<input id="map-file" type="file" accept=".json,.geojson,application/json"></label>
+  <div class="map-header"><span>GPS</span><span id="source">Testområde</span></div>
+  <button id="minimap-hit" aria-label="Åpne stort kart"><canvas id="minimap" width="180" height="180" aria-label="Minikart med bilens posisjon"></canvas></button>
+  <div class="position-line"><strong id="street">Laster kart …</strong><span id="heading">N</span></div>
+  <button id="open-map">Åpne kart (M)</button>
+  <details class="map-tools"><summary>Kartdata</summary>
+    <div id="map-status" role="status">Starter motoren …</div>
+    <button id="load-map">Last inn Kristiansund på nytt</button>
+    <label class="file">Importer egen kartfil<input id="map-file" type="file" accept=".json,application/json"></label>
+  </details>
 </aside>
 <div class="speed"><div><span id="speed">0</span><small>km/t</small></div><span class="gear" id="gear">N</span><div class="bar"><i id="speed-bar"></i></div></div>
 <div id="touch-controls" aria-label="Kjørekontroller">
   <div class="steering"><button data-key="left" aria-label="Venstre">◀</button><button data-key="right" aria-label="Høyre">▶</button></div>
   <div class="pedals"><button data-key="brake" aria-label="Brems">BREMS</button><button data-key="forward" aria-label="Gass">GASS</button><button data-key="reverse" aria-label="Revers">R</button></div>
 </div>
-<footer><span>WASD / piltaster · Mellomrom brems · C kamera · R reset</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://www.kartverket.no/api-og-data/terrengdata" target="_blank" rel="noopener">© Kartverket</a></footer>
+<footer><span>WASD / piltaster · Mellomrom brems · C kamera · M kart · R reset</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://www.kartverket.no/api-og-data/terrengdata" target="_blank" rel="noopener">© Kartverket</a></footer>
+<dialog id="map-dialog" aria-labelledby="map-title">
+  <div class="map-dialog-top"><div><strong id="map-title">Kart over spillverdenen</strong><div id="full-street">Posisjon</div></div><button id="map-close" aria-label="Lukk kart">✕</button></div>
+  <div class="map-viewport"><canvas id="full-map" aria-label="Interaktivt kart over Kristiansund med bilens posisjon"></canvas><div class="map-zoom"><button id="map-zoom-in" aria-label="Zoom inn">+</button><button id="map-zoom-out" aria-label="Zoom ut">−</button><button id="map-center" aria-label="Sentrer på bilen">◎</button></div></div>
+  <div class="map-dialog-footer"><span id="map-coordinate">Spillposisjon</span><span>Gul pil = bilen · © OpenStreetMap</span></div>
+</dialog>
 <noscript>Du må aktivere JavaScript for å spille.</noscript>
 <script type="module">import("./src/main.js").catch(error=>{document.getElementById("map-status").textContent="Spillmotoren kunne ikke starte. Kontroller nettforbindelse og WebGL-støtte."; console.error(error);});</script>
 </body>
