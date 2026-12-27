@@ -33,16 +33,44 @@ export function spawnPoint(map){
  candidates.sort((a,b)=>a.score-b.score);return candidates[0]||{x:0,z:0,yaw:0};
 }
 export function updateVehicle(v,input,dt){
-  const speed=v.speed,forward=Number(input.forward)-Number(input.reverse);
-  let acceleration=forward>0?7:forward<0?-5:0;
-  if(input.brake)acceleration=-Math.sign(speed)*18;
+  const speed=v.speed||0,gas=!!input.forward,back=!!input.backward,reverse=!!input.reverse;
+  const handbrake=!!input.handbrake,brake=!!input.brake;
+  // S is a service brake while travelling forward. Holding S after stopping engages reverse.
+  const backwardHold=back&&speed<=.05&&!gas&&!brake&&!handbrake?(v.backwardHold||0)+dt:0;
+  const wantsReverse=(reverse||back&&backwardHold>=.30)&&!gas;
+  const serviceBrake=brake||back&&speed>.05||reverse&&speed>.05||gas&&speed<-.05;
+  const braking=handbrake||serviceBrake;
+  let acceleration=gas&&!wantsReverse?7:wantsReverse?-5:0;
+  if(braking)acceleration=-Math.sign(speed)*(handbrake?17:13);
   let s=speed+acceleration*dt;
-  if(input.brake&&Math.sign(s)!==Math.sign(speed))s=0;
-  s*=Math.exp(-(forward&&!input.brake?0.15:0.7)*dt);s=Math.max(-8,Math.min(32,s));
-  if(Math.abs(s)<.03)s=0;
-  const steer=Number(input.right)-Number(input.left);
-  const yaw=v.yaw+steer*Math.min(1.7,Math.abs(s)*.19)*Math.sign(s)*dt;
-  return {x:v.x+Math.sin(yaw)*s*dt,z:v.z-Math.cos(yaw)*s*dt,yaw,speed:s};
+  if(braking&&Math.sign(s)!==Math.sign(speed))s=0;
+  s*=Math.exp((braking?-.8:gas||wantsReverse?-.15:-.7)*dt);
+  s=Math.max(-8,Math.min(32,s));if(Math.abs(s)<.03)s=0;
+  const steer=Number(!!input.right)-Number(!!input.left);
+  const turn=steer*Math.min(1.7,Math.abs(speed)*.19)*Math.sign(speed)*(handbrake?1.65:1)*dt;
+  const yaw=v.yaw+turn;
+  // Travel direction lags behind the car during a handbrake turn, approximating rear-wheel slip.
+  const oldTravel=Number.isFinite(v.travelYaw)?v.travelYaw:v.yaw;
+  const difference=Math.atan2(Math.sin(yaw-oldTravel),Math.cos(yaw-oldTravel));
+  const travelYaw=oldTravel+difference*(1-Math.exp(-(handbrake?2.5:15)*dt));
+  return {x:v.x+Math.sin(travelYaw)*s*dt,z:v.z-Math.cos(travelYaw)*s*dt,yaw,speed:s,travelYaw,backwardHold};
+}
+
+export function adjustLook(look,dx,dy,sensitivity=.003){
+ const yaw=look.yaw+dx*sensitivity;
+ return {yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),pitch:Math.max(-.84,Math.min(.84,look.pitch-dy*sensitivity))};
+}
+export function cameraView(state,look,mode,heightAt){
+ const x=state.x,z=state.z,y=heightAt(x,z),fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw);
+ const direction=state.yaw+look.yaw,dx=Math.sin(direction),dz=-Math.cos(direction);
+ if(mode===1)return {position:[x,y+24,z+1],target:[x,y,z]};
+ if(mode===2){
+  const pitch=look.pitch;
+  return {position:[x+fx*1.4,y+1.85,z+fz*1.4],target:[x+dx*Math.cos(pitch)*28,y+1.85+Math.sin(pitch)*28,z+dz*Math.cos(pitch)*28]};
+ }
+ const elev=Math.max(.12,Math.min(1.12,.42-look.pitch)),distance=11,run=Math.cos(elev)*distance;
+ const cx=x-dx*run,cz=z-dz*run,cy=Math.max(y+1.3+Math.sin(elev)*distance,heightAt(cx,cz)+1.2);
+ return {position:[cx,cy,cz],target:[x+dx*3,heightAt(x+dx*3,z+dz*3)+1.5,z+dz*3]};
 }
 export function pointInPolygon(x,z,poly){
  let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a.z>z)!==(b.z>z))&&(x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x))inside=!inside;}return inside;

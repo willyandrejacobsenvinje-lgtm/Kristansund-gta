@@ -11,7 +11,7 @@
 <div id="view" aria-label="3D-spillverden"></div>
 <header>
   <div class="brand"><span class="mark">V</span><div><strong>VINEVO</strong><small>OPENWORLD / KRISTIANSUND</small></div></div>
-  <div class="actions"><button id="camera" title="Bytt kamera (C)">Kamera</button><button id="reset" title="Start på nytt (R)">Start på nytt</button></div>
+  <div class="actions"><button id="mouse-look" title="Aktiver fri musekamera" aria-pressed="false">Se rundt</button><button id="camera" title="Bytt kamera (C)">Kamera</button><button id="reset" title="Start på nytt (R)">Start på nytt</button></div>
 </header>
 <aside class="panel" id="map-panel">
   <div class="map-header"><span>GPS</span><span id="source">Testområde</span></div>
@@ -24,12 +24,13 @@
     <label class="file">Importer egen kartfil<input id="map-file" type="file" accept=".json,application/json"></label>
   </details>
 </aside>
+<div class="look-hint" id="look-hint">Klikk i spillbildet for å se rundt</div>
 <div class="speed"><div><span id="speed">0</span><small>km/t</small></div><span class="gear" id="gear">N</span><div class="bar"><i id="speed-bar"></i></div></div>
 <div id="touch-controls" aria-label="Kjørekontroller">
   <div class="steering"><button data-key="left" aria-label="Venstre">◀</button><button data-key="right" aria-label="Høyre">▶</button></div>
-  <div class="pedals"><button data-key="brake" aria-label="Brems">BREMS</button><button data-key="forward" aria-label="Gass">GASS</button><button data-key="reverse" aria-label="Revers">R</button></div>
+  <div class="pedals"><button data-key="brake" aria-label="Brems">BREMS</button><button data-key="handbrake" aria-label="Håndbrekk">HB</button><button data-key="forward" aria-label="Gass">GASS</button><button data-key="reverse" aria-label="Revers">R</button></div>
 </div>
-<footer><span>WASD / piltaster · Mellomrom brems · C kamera · M kart · R reset</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://www.kartverket.no/api-og-data/terrengdata" target="_blank" rel="noopener">© Kartverket</a></footer>
+<footer><span>W gass · A/D styr · S brems/revers · Space håndbrekk · C kamera · V se frem · M kart · R reset</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://www.kartverket.no/api-og-data/terrengdata" target="_blank" rel="noopener">© Kartverket</a></footer>
 <dialog id="map-dialog" aria-labelledby="map-title">
   <div class="map-dialog-top"><div><strong id="map-title">Kart over spillverdenen</strong><div id="full-street">Posisjon</div></div><button id="map-close" aria-label="Lukk kart">✕</button></div>
   <div class="map-viewport"><canvas id="full-map" aria-label="Interaktivt kart over Kristiansund med bilens posisjon"></canvas><div class="map-zoom"><button id="map-zoom-in" aria-label="Zoom inn">+</button><button id="map-zoom-out" aria-label="Zoom ut">−</button><button id="map-center" aria-label="Sentrer på bilen">◎</button></div></div>

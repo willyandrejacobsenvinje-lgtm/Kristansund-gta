@@ -25,3 +25,11 @@
 .map-zoom button{width:42px;height:42px;font-size:24px;line-height:1;padding:3px;box-shadow:0 2px 12px #0004}
 .map-dialog-footer{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#b9c8cb;padding:12px 16px;flex-wrap:wrap}
 @media(pointer:coarse),(max-width:700px){.position-line{font-size:10px;padding:4px 0}.map-tools{font-size:9px;margin-top:4px}.map-tools button,.map-tools .file{font-size:9px}.map-tools summary{margin:3px 0}#map-dialog{height:85dvh;width:96vw}.map-dialog-top{padding:10px 12px}#map-title{font-size:15px}.map-dialog-footer{font-size:10px;padding:8px 10px}#open-map{font-size:10px;padding:7px}}
+
+/* Free-look controls */
+#view canvas{touch-action:none}
+#mouse-look[aria-pressed=true]{background:#69d3a5;color:#10251c}
+.look-hint{position:absolute;right:22px;top:72px;max-width:260px;font-size:11px;background:#122024cc;color:#d7e6e3;padding:7px 10px;border-radius:7px;pointer-events:none;text-align:right}
+.pedals button[data-key=handbrake]{background:#57373a;color:#ffd2d3}
+.pedals button[data-key=handbrake].active{background:#69d3a5;color:#10251c}
+@media(pointer:coarse),(max-width:700px){#mouse-look,.look-hint{display:none}.steering button{width:47px}.pedals{gap:4px}.pedals button{min-width:36px;padding:6px;font-size:10px}.pedals button[data-key=forward]{min-width:42px}}

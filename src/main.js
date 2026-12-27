@@ -1,23 +1,25 @@
 import * as THREE from 'three';
-import {parseMap,demoMap,spawnPoint,updateVehicle,makeCollisionIndex,makeElevationSampler,vehicleTerrainPose} from './core.js';
+import {parseMap,demoMap,spawnPoint,updateVehicle,makeCollisionIndex,makeElevationSampler,vehicleTerrainPose,cameraView} from './core.js';
 import {createWorld,disposeWorld,createCar} from './render.js';
 import {createNavigation} from './navigation.js';
+import {createLookControl} from './look.js';
 
 const $=id=>document.getElementById(id),status=$('map-status'),source=$('source'),nav=createNavigation();
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xafd0e1);$('view').appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9d6e5);scene.fog=new THREE.Fog(0xb9d6e5,170,950);
 scene.add(new THREE.HemisphereLight(0xf2f8ff,0x6c7564,2.25));const sun=new THREE.DirectionalLight(0xffe4bd,2.2);sun.position.set(-65,100,45);scene.add(sun);
 const camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,1600),{car}=createCar();scene.add(car);
-const input={forward:false,reverse:false,left:false,right:false,brake:false};
-const keymap={KeyW:'forward',ArrowUp:'forward',KeyS:'reverse',ArrowDown:'reverse',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'brake'};
+const mouseLook=createLookControl(renderer.domElement,$('mouse-look'),$('look-hint'),nav.isOpen);
+const input={forward:false,backward:false,reverse:false,left:false,right:false,brake:false,handbrake:false};
+const keymap={KeyW:'forward',ArrowUp:'forward',KeyS:'backward',ArrowDown:'backward',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'handbrake'};
 let world,map,state,collision,heightAt=makeElevationSampler(null),mode=0,last=performance.now(),loadBusy=false;
-function reset(){state={...spawnPoint(map),speed:0};const y=heightAt(state.x,state.z);camera.position.set(state.x,y+8,state.z+15);car.position.set(state.x,y+.16,state.z);}
+function reset(){mouseLook.reset();state={...spawnPoint(map),speed:0};const y=heightAt(state.x,state.z);camera.position.set(state.x,y+8,state.z+15);car.position.set(state.x,y+.16,state.z);}
 function loadWorld(newMap,elevation=null){heightAt=makeElevationSampler(elevation);if(world){scene.remove(world);disposeWorld(world);}map=newMap;world=createWorld(map,heightAt);scene.add(world);collision=makeCollisionIndex(map.buildings);reset();source.textContent=map.source;status.textContent=map.real?map.roads.length+' veiforløp · '+map.buildings.length+' bygninger. '+(heightAt.real?'Kartverket-høyder (10 m).':'Flatt terreng. '):'Fiktivt testområde. Last ekte Kristiansund.';nav.setMap(map,world.children[0]?.material?.map?.image);nav.update(state,performance.now(),true);}
 function clearInput(){Object.keys(input).forEach(k=>input[k]=false);document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('active'));}
-window.addEventListener('keydown',e=>{if(!e.repeat&&e.code==='KeyM'){e.preventDefault();clearInput();nav.toggle();return;}if(nav.isOpen())return;if(keymap[e.code]){e.preventDefault();input[keymap[e.code]]=true;}else if(!e.repeat&&e.code==='KeyC')switchCamera();else if(!e.repeat&&e.code==='KeyR')reset();});
+window.addEventListener('keydown',e=>{if(!e.repeat&&e.code==='KeyM'){e.preventDefault();clearInput();mouseLook.unlock();nav.toggle();return;}if(nav.isOpen())return;if(keymap[e.code]){e.preventDefault();input[keymap[e.code]]=true;}else if(!e.repeat&&e.code==='KeyC')switchCamera();else if(!e.repeat&&e.code==='KeyR')reset();else if(!e.repeat&&e.code==='KeyV')mouseLook.reset();});
 window.addEventListener('keyup',e=>{if(keymap[e.code]){e.preventDefault();input[keymap[e.code]]=false;}});window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',clearInput);
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const stop=()=>{input[k]=false;b.classList.remove('active');};b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);input[k]=true;b.classList.add('active');});['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,stop));});
-function switchCamera(){mode=(mode+1)%3;$('camera').textContent=['Kamera','Ovenfra','Panser'][mode];}
+function switchCamera(){mouseLook.reset();mode=(mode+1)%3;$('camera').textContent=['Kamera','Ovenfra','Panser'][mode];}
 $('camera').onclick=switchCamera;$('reset').onclick=reset;
 async function fetchGzipJson(url){
  const r=await fetch(url);if(!r.ok)throw new Error('Kartfilen ble ikke funnet');
@@ -44,10 +46,9 @@ $('map-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{load
 loadWorld(demoMap());bundledMap();
 const target=new THREE.Vector3(),look=new THREE.Vector3();
 function render(now){const dt=Math.min(.035,Math.max(0,(now-last)/1000));last=now;
- if(!nav.isOpen()){const n=updateVehicle(state,input,dt);if(collision(n.x,n.z)||Math.abs(n.x)>1100||Math.abs(n.z)>1100){state={...state,yaw:n.yaw,speed:0};}else state=n;}else{clearInput();state.speed=0;}
+ if(!nav.isOpen()){const n=updateVehicle(state,input,dt);if(collision(n.x,n.z)||Math.abs(n.x)>1100||Math.abs(n.z)>1100){state={...state,yaw:n.yaw,travelYaw:n.yaw,speed:0,backwardHold:0};}else state=n;}else{clearInput();mouseLook.unlock();state.speed=0;state.backwardHold=0;}
  const pose=vehicleTerrainPose(state,heightAt);car.position.set(state.x,pose.y,state.z);car.rotation.set(pose.pitch,-state.yaw,pose.roll,'YXZ');
- const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw),y=heightAt(state.x,state.z);
- if(mode===1){target.set(state.x,y+24,state.z+1);look.set(state.x,y,state.z);}else if(mode===2){target.set(state.x+fx*1.4,y+1.85,state.z+fz*1.4);look.set(state.x+fx*28,heightAt(state.x+fx*28,state.z+fz*28)+2,state.z+fz*28);}else{target.set(state.x-fx*10,Math.max(y,heightAt(state.x-fx*10,state.z-fz*10))+5.8,state.z-fz*10);look.set(state.x+fx*5,heightAt(state.x+fx*5,state.z+fz*5)+1.5,state.z+fz*5);}
- camera.position.lerp(target,1-Math.exp(-dt*6));camera.lookAt(look);const kmh=Math.round(Math.abs(state.speed)*3.6);$('speed').textContent=kmh;$('gear').textContent=state.speed<-.3?'R':state.speed>.3?'D':'N';$('speed-bar').style.width=Math.min(100,kmh/116*100)+'%';nav.update(state,now);renderer.render(scene,camera);requestAnimationFrame(render);
+ const view=cameraView(state,mouseLook.get(),mode,heightAt);target.set(...view.position);look.set(...view.target);
+ camera.position.lerp(target,1-Math.exp(-dt*6));camera.lookAt(look);const kmh=Math.round(Math.abs(state.speed)*3.6);$('speed').textContent=kmh;$('gear').textContent=input.handbrake?'HB':state.speed<-.3?'R':state.speed>.3?'D':'N';$('speed-bar').style.width=Math.min(100,kmh/116*100)+'%';nav.update(state,now);renderer.render(scene,camera);requestAnimationFrame(render);
 }
 requestAnimationFrame(render);window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});

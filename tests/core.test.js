@@ -48,3 +48,26 @@ test('real map includes named roads for navigation',()=>{
  const s=spawnPoint(map);const near=nearestRoad(map,s.x,s.z,{namedOnly:true});
  assert.ok(near?.name);assert.ok(near.distance<65);
 });
+
+import {adjustLook,cameraView} from '../src/core.js';
+test('S brakes moving car and only reverses after holding at a stop',()=>{
+ let s={x:0,z:0,yaw:0,speed:10};s=updateVehicle(s,{backward:true},.1);assert.ok(s.speed>0&&s.speed<10);
+ s={x:0,z:0,yaw:0,speed:.1};s=updateVehicle(s,{backward:true},.1);assert.equal(s.speed,0);
+ for(let i=0;i<4;i++)s=updateVehicle(s,{backward:true},.1);
+ assert.ok(s.speed<0);
+});
+test('handbrake prevents reversing and creates stronger turn with travel lag',()=>{
+ const v={x:0,z:0,yaw:0,speed:16};
+ const service=updateVehicle(v,{brake:true,right:true},.1);
+ const hand=updateVehicle(v,{handbrake:true,right:true},.1);
+ assert.ok(hand.speed<service.speed);assert.ok(hand.yaw>service.yaw);assert.ok(hand.travelYaw<hand.yaw);
+ assert.equal(updateVehicle({x:0,z:0,yaw:0,speed:.1},{handbrake:true},.1).speed,0);
+});
+test('mouse look changes camera independently from car yaw and clamps pitch',()=>{
+ const state={x:0,z:0,yaw:0},height=()=>0;
+ const l=adjustLook({yaw:0,pitch:0},150,-80);
+ const first=cameraView(state,{yaw:0,pitch:0},2,height),look=cameraView(state,l,2,height);
+ assert.equal(state.yaw,0);assert.ok(look.target[0]>first.target[0]);assert.ok(look.target[1]>first.target[1]);
+ assert.equal(adjustLook(l,0,-10000).pitch,.84);
+ const chase=cameraView(state,l,0,height);assert.ok(chase.position[0]<0);
+});

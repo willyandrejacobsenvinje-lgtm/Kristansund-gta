@@ -6,6 +6,7 @@
 - [x] Keyboard and mobile driving
 - [x] Camera/minimap and basic building collisions
 - [x] GPS-style minimap, named streets and interactive full-screen map
+- [x] Free-look mouse camera, service brake/reverse and arcade handbrake
 - [ ] Browser playtest by contributors
 
 ## 0.2 — Better geography
