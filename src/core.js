@@ -1,0 +1,55 @@
+export const CENTER = {lat:63.112,lng:7.727};
+export const BOUNDS = [63.106,7.711,63.120,7.742];
+export const rad = Math.PI/180;
+export function project(lat,lon,center=CENTER){
+  return {x:(lon-center.lng)*111319.49*Math.cos(center.lat*rad),z:(center.lat-lat)*111319.49};
+}
+const widths={motorway:12,trunk:10,primary:9,secondary:8,tertiary:7,residential:6,unclassified:6,living_street:5,service:3.5};
+export function roadWidth(t={}){const w=parseFloat(t.width);return Number.isFinite(w)&&w>=2&&w<=30?w:widths[t.highway]||5;}
+export function buildingHeight(t={}){const h=parseFloat(t.height),l=parseFloat(t['building:levels']);return Number.isFinite(h)&&h>0?Math.min(h,80):Number.isFinite(l)&&l>0?Math.min(l*3+1,80):7;}
+export function parseMap(d){
+  if(!Array.isArray(d?.elements))throw new Error('Kartfilen må være Overpass JSON med elements.');
+  const roads=[],buildings=[],waters=[],coast=[];
+  for(const e of d.elements){
+    if(e.type!=='way'||!Array.isArray(e.geometry)||e.geometry.length<2)continue;
+    const t=e.tags||{}, points=e.geometry.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>project(p.lat,p.lon));
+    if(points.length<2)continue;
+    if(t.highway&&!/^(footway|path|steps|cycleway|pedestrian|bridleway|construction|proposed|track|platform|corridor)$/.test(t.highway))roads.push({id:e.id,points,width:roadWidth(t),name:t.name||'',type:t.highway});
+    else if(t.building&&points.length>=4)buildings.push({id:e.id,points,height:buildingHeight(t),color:t['building:colour']||null});
+    else if(t.natural==='water'&&points.length>=4)waters.push({points});
+    else if(t.natural==='coastline')coast.push({points});
+  }
+  if(!roads.length)throw new Error('Kartfilen inneholder ingen kjørbare veier.');
+  return {roads,buildings,waters,coast,source:'OpenStreetMap',real:true};
+}
+export function demoMap(){
+  const roads=[],buildings=[],waters=[],coast=[];
+  for(let t=-180;t<=180;t+=90){roads.push({points:[{x:-270,z:t},{x:270,z:t}],width:7,type:'residential'});roads.push({points:[{x:t,z:-250},{x:t,z:250}],width:7,type:'residential'});}
+  let id=0;for(let x=-220;x<=180;x+=90)for(let z=-220;z<=180;z+=90){const a=x+7,b=z+6,w=25+(id%4)*4,d=25+(id%3)*4;buildings.push({id:++id,height:5+(id%4)*3,points:[{x:a,z:b},{x:a+w,z:b},{x:a+w,z:b+d},{x:a,z:b+d},{x:a,z:b}]});}
+  return {roads,buildings,waters,coast,source:'Fiktivt testkart',real:false};
+}
+export function spawnPoint(map){
+ const candidates=[];for(const r of map.roads){if(r.width<5)continue;for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<8)continue;const x=(a.x+b.x)/2,z=(a.z+b.z)/2;candidates.push({x,z,yaw:Math.atan2(dx,-dz),score:Math.hypot(x,z)});}}
+ candidates.sort((a,b)=>a.score-b.score);return candidates[0]||{x:0,z:0,yaw:0};
+}
+export function updateVehicle(v,input,dt){
+  const speed=v.speed,forward=Number(input.forward)-Number(input.reverse);
+  let acceleration=forward>0?7:forward<0?-5:0;
+  if(input.brake)acceleration=-Math.sign(speed)*18;
+  let s=speed+acceleration*dt;
+  if(input.brake&&Math.sign(s)!==Math.sign(speed))s=0;
+  s*=Math.exp(-(forward&&!input.brake?0.15:0.7)*dt);s=Math.max(-8,Math.min(32,s));
+  if(Math.abs(s)<.03)s=0;
+  const steer=Number(input.right)-Number(input.left);
+  const yaw=v.yaw+steer*Math.min(1.7,Math.abs(s)*.19)*Math.sign(s)*dt;
+  return {x:v.x+Math.sin(yaw)*s*dt,z:v.z-Math.cos(yaw)*s*dt,yaw,speed:s};
+}
+export function pointInPolygon(x,z,poly){
+ let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a.z>z)!==(b.z>z))&&(x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x))inside=!inside;}return inside;
+}
+export function makeCollisionIndex(buildings,cellSize=40){
+ const cells=new Map();
+ for(const b of buildings){const xs=b.points.map(p=>p.x),zs=b.points.map(p=>p.z);const minX=Math.min(...xs)-1,maxX=Math.max(...xs)+1,minZ=Math.min(...zs)-1,maxZ=Math.max(...zs)+1;
+ for(let i=Math.floor(minX/cellSize);i<=Math.floor(maxX/cellSize);i++)for(let j=Math.floor(minZ/cellSize);j<=Math.floor(maxZ/cellSize);j++){const k=i+':'+j;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(b.points);}}
+ return (x,z)=>{for(const [dx,dz] of [[0,0],[.9,0],[-.9,0],[0,.9],[0,-.9]]){const xx=x+dx,zz=z+dz;const polys=cells.get(Math.floor(xx/cellSize)+':'+Math.floor(zz/cellSize))||[];if(polys.some(p=>pointInPolygon(xx,zz,p)))return true;}return false;};
+}
