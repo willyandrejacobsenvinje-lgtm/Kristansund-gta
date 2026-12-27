@@ -33,3 +33,9 @@
 .pedals button[data-key=handbrake]{background:#57373a;color:#ffd2d3}
 .pedals button[data-key=handbrake].active{background:#69d3a5;color:#10251c}
 @media(pointer:coarse),(max-width:700px){#mouse-look,.look-hint{display:none}.steering button{width:47px}.pedals{gap:4px}.pedals button{min-width:36px;padding:6px;font-size:10px}.pedals button[data-key=forward]{min-width:42px}}
+
+#view canvas:focus{outline:none}
+.keyboard-status{position:absolute;right:24px;bottom:164px;display:flex;gap:4px;align-items:center;justify-content:flex-end;pointer-events:none}
+.keyboard-status span{font-size:10px;font-weight:700;background:#172326cb;border:1px solid #ffffff38;color:#a7b9b9;padding:6px 7px;border-radius:4px;min-width:24px;text-align:center}
+.keyboard-status span.down{background:#82e4b5;color:#10291d;border-color:#9ef7ce}
+@media(pointer:coarse),(max-width:700px){.keyboard-status{display:none}}

@@ -71,3 +71,20 @@ test('mouse look changes camera independently from car yaw and clamps pitch',()=
  assert.equal(adjustLook(l,0,-10000).pitch,.84);
  const chase=cameraView(state,l,0,height);assert.ok(chase.position[0]<0);
 });
+
+import {normalizeKey,createKeyboardState} from '../src/keyboard.js';
+test('keyboard accepts code, key-only and legacy key codes',()=>{
+ assert.equal(normalizeKey({code:'KeyW'}),'KeyW');
+ assert.equal(normalizeKey({code:'Unidentified',key:'w'}),'KeyW');
+ assert.equal(normalizeKey({keyCode:87}),'KeyW');
+ assert.equal(normalizeKey({key:'ArrowUp'}),'ArrowUp');
+ assert.equal(normalizeKey({key:' '}),'Space');
+});
+test('keyboard holds two aliases independently and clears input',()=>{
+ const k=createKeyboardState();
+ k.set({code:'KeyW'},true);k.set({key:'ArrowUp'},true);
+ assert.equal(k.read().forward,true);
+ k.set({code:'KeyW'},false);assert.equal(k.read().forward,true);
+ k.set({key:'ArrowUp'},false);assert.equal(k.read().forward,false);
+ k.set({key:'W'},true);k.clear();assert.equal(k.read().forward,false);
+});
