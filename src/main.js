@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import {parseMap,demoMap,spawnPoint,updateVehicle,makeCollisionIndex,makeElevationSampler,vehicleTerrainPose,cameraView,driveStep,automaticGear} from './core.js?v=0.4.2';
-import {createWorld,disposeWorld,createCar} from './render.js?v=0.4.2';
-import {createNavigation} from './navigation.js?v=0.4.2';
-import {createLookControl} from './look.js?v=0.4.2';
-import {normalizeKey,createKeyboardState} from './keyboard.js?v=0.4.2';
+import {parseMap,demoMap,spawnPoint,updateVehicle,makeCollisionIndex,makeElevationSampler,vehicleTerrainPose,cameraView,driveStep,automaticGear} from './core.js?v=0.4.3';
+import {createWorld,disposeWorld,createCar} from './render.js?v=0.4.3';
+import {createNavigation} from './navigation.js?v=0.4.3';
+import {createLookControl} from './look.js?v=0.4.3';
+import {normalizeKey,createKeyboardState} from './keyboard.js?v=0.4.3';
 
 const $=id=>document.getElementById(id),status=$('map-status'),source=$('source'),nav=createNavigation();
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xafd0e1);$('view').appendChild(renderer.domElement);renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','Spillområde med tastaturkontroll');renderer.domElement.addEventListener('pointerdown',()=>renderer.domElement.focus({preventScroll:true}));
@@ -19,7 +19,7 @@ function refreshInput(keyboardState={}){
 }
 const keys=createKeyboardState(refreshInput);
 let world,map,state,collision,heightAt=makeElevationSampler(null),mode=0,last=performance.now(),loadBusy=false,blocked=false,lastFrame=performance.now(),frameError=null;
-function reset(){mouseLook.reset();blocked=false;$('drive-status').textContent='';state={...spawnPoint(map),speed:0};const y=heightAt(state.x,state.z);camera.position.set(state.x,y+8,state.z+15);car.position.set(state.x,y+.16,state.z);}
+function reset(){clearInput();mouseLook.reset();blocked=false;$('drive-status').textContent='';state={...spawnPoint(map),speed:0};const y=heightAt(state.x,state.z);camera.position.set(state.x,y+8,state.z+15);car.position.set(state.x,y+.16,state.z);}
 function loadWorld(newMap,elevation=null){heightAt=makeElevationSampler(elevation);if(world){scene.remove(world);disposeWorld(world);}map=newMap;world=createWorld(map,heightAt);scene.add(world);collision=makeCollisionIndex(map.buildings);reset();source.textContent=map.source;status.textContent=map.real?map.roads.length+' veiforløp · '+map.buildings.length+' bygninger. '+(heightAt.real?'Kartverket-høyder (10 m).':'Flatt terreng. '):'Fiktivt testområde. Last ekte Kristiansund.';nav.setMap(map,world.children[0]?.material?.map?.image);nav.update(state,performance.now(),true);}
 function clearInput(){Object.keys(touchInput).forEach(k=>touchInput[k]=false);keys.clear();document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('active'));}
 function handleDown(e){
@@ -28,6 +28,7 @@ function handleDown(e){
  if(nav.isOpen())return;
  // Text and file inputs retain their ordinary keyboard behavior.
  if(e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;
+ if(key==='KeyW'||key==='ArrowUp'){touchInput.brake=false;touchInput.handbrake=false;touchInput.reverse=false;touchInput.backward=false;}
  if(keys.set(e,true)){e.preventDefault();return;}
  if(e.repeat)return;
  if(key==='KeyC'){e.preventDefault();switchCamera();}
@@ -37,7 +38,7 @@ function handleDown(e){
 function handleUp(e){if(keys.set(e,false))e.preventDefault();}
 window.addEventListener('keydown',handleDown,{capture:true});
 window.addEventListener('keyup',handleUp,{capture:true});
-window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
+window.addEventListener('blur',clearInput);document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)clearInput();});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const stop=()=>{touchInput[k]=false;refreshInput(keys.read());b.classList.remove('active');};b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touchInput[k]=true;refreshInput(keys.read());b.classList.add('active');});['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,stop));});
 function switchCamera(){mouseLook.reset();mode=(mode+1)%3;$('camera').textContent=['Kamera','Ovenfra','Panser'][mode];}
 $('camera').onclick=switchCamera;$('reset').onclick=reset;

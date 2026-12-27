@@ -112,3 +112,35 @@ test('real map spawns safely and advances under throttle for five seconds',()=>{
  assert.ok(Math.hypot(s.x-start.x,s.z-start.z)>20);
  assert.ok(s.speed>10);
 });
+test('latest pedal takes priority if a brake release event is lost',()=>{
+ const k=createKeyboardState();
+ k.set({code:'KeyW',repeat:false},true);
+ k.set({code:'KeyS',repeat:false},true);
+ assert.equal(k.read().backward,true);assert.equal(k.read().forward,false);
+ // No S key-up: a fresh W command still releases braking.
+ k.set({code:'KeyW',repeat:false},true);
+ assert.equal(k.read().forward,true);assert.equal(k.read().backward,false);
+ k.set({code:'KeyS',repeat:true},true);
+ assert.equal(k.read().forward,true);
+ k.set({code:'Space',repeat:false},true);assert.equal(k.read().handbrake,true);
+ k.set({code:'KeyW',repeat:false},true);assert.equal(k.read().handbrake,false);
+ assert.equal(k.read().forward,true);
+ k.clear();assert.equal(k.read().forward,false);
+});
+test('pedal arbitration accelerates again after both service brake and handbrake',()=>{
+ const k=createKeyboardState();let state={x:0,z:0,yaw:0,speed:0};
+ const run=(seconds)=>{for(let i=0;i<seconds*40;i++)state=updateVehicle(state,k.read(),.025);};
+ k.set({code:'KeyW'},true);run(1);assert.ok(state.speed>4);
+ k.set({code:'KeyS'},true);run(.5);assert.ok(state.speed<2);
+ k.set({code:'KeyW',repeat:false},true);run(1);assert.ok(state.speed>4);
+ k.set({code:'Space'},true);run(.7);assert.ok(state.speed<.3);
+ k.set({code:'KeyW',repeat:false},true);run(1);assert.ok(state.speed>4);
+});
+test('stale brake does not come back after accelerator is released',()=>{
+ const k=createKeyboardState();
+ k.set({code:'KeyS',repeat:false},true);k.set({code:'KeyW',repeat:false},true);
+ k.set({code:'KeyS',repeat:true},true);k.set({code:'KeyW'},false);
+ assert.equal(k.read().backward,false);
+ k.set({code:'KeyS'},false);k.set({code:'KeyS',repeat:false},true);
+ assert.equal(k.read().backward,true);
+});

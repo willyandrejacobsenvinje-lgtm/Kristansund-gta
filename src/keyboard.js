@@ -9,18 +9,36 @@ export function normalizeKey(event){
  return k||legacy[event.keyCode||event.which]||null;
 }
 export function createKeyboardState(onChange=()=>{}){
- const pressed=new Set();
+ const pressed=new Map(),suppressed=new Set();let sequence=0;
+ const pedalActions=new Set(['forward','backward','handbrake']);
  function read(){
   const input={forward:false,backward:false,left:false,right:false,handbrake:false};
-  for(const key of pressed){const action=drivingKeys[key];if(action)input[action]=true;}
+  let chosen=null,newest=-1;
+  for(const [key,order] of pressed){
+   const action=drivingKeys[key];if(!action)continue;
+   if(pedalActions.has(action)){if(order>newest){chosen=action;newest=order;}}
+   else input[action]=true;
+  }
+  // Latest pedal command takes priority, so a lost brake key-up cannot trap W.
+  if(chosen)input[chosen]=true;
   return input;
  }
  function set(event,down){
   const k=normalizeKey(event);
   if(!drivingKeys[k])return false;
-  if(down)pressed.add(k);else pressed.delete(k);
+  if(down){
+   if(event.repeat===true&&suppressed.has(k))return true;
+   if(event.repeat!==true){
+    suppressed.delete(k);
+    // A fresh accelerator press explicitly cancels a potentially stuck brake.
+    if(drivingKeys[k]==='forward')for(const p of pressed.keys()){
+     if(['backward','handbrake'].includes(drivingKeys[p])){pressed.delete(p);suppressed.add(p);}
+    }
+   }
+   if(!pressed.has(k)||event.repeat!==true)pressed.set(k,++sequence);
+  }else{pressed.delete(k);suppressed.delete(k);}
   onChange(read());return true;
  }
- function clear(){pressed.clear();onChange(read());}
+ function clear(){pressed.clear();suppressed.clear();onChange(read());}
  return {set,clear,read};
 }
