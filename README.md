@@ -2,9 +2,9 @@
 
 An original multiplayer open-world concept based on real-world geographic data and community development. This repository is not affiliated with Rockstar Games or Grand Theft Auto, and contains no assets or source code from those games.
 
-## Prototype 0.1 — drive the city
+## Prototype 0.2 — drive the hills
 
-A work-in-progress 3D browser prototype with a real OpenStreetMap extract from central Kristiansund. It includes drivable roads, simplified buildings, an approximate coastline, a car with keyboard and touch input, three camera modes, a minimap and basic building collision.
+A work-in-progress 3D browser prototype with a real OpenStreetMap extract from central Kristiansund. It includes drivable roads, simplified buildings, an approximate coastline, Kartverket elevation on a 10 m game grid, a car with keyboard and touch input, three camera modes, a minimap and basic building collision.
 
 ### Run it
 1. Clone or download this repository.
@@ -28,10 +28,10 @@ The first visit loads Three.js 0.170.0 from a pinned CDN URL. The included gzip 
 Run tests with `npm test` (Node.js 20+; no npm packages required).
 
 ### Limitations
-This is a single-player prototype, not an online multiplayer release. Terrain is flat; the coastline is approximated from the map; roofs, heights and facade colors are simplified; bridge elevations, interiors, traffic, and collision refinement are not implemented. Geometry and height tags are not a substitute for survey-grade or navigational data.
+This is a single-player prototype, not an online multiplayer release. Terrain follows a 10 m resampled ground-elevation grid; road grades are approximate, the coastline is approximated from the map; roofs, heights and facade colors are simplified; bridge elevations, interiors, traffic, and collision refinement are not implemented. Geometry and height tags are not a substitute for survey-grade or navigational data.
 
 ### Geographic data and licensing
-The bundled map derives from OpenStreetMap and is separate from the software code. See [data/README.md](data/README.md). © OpenStreetMap contributors, ODbL 1.0. Three.js is distributed separately under its MIT license. No license for the original Vinevo software has been selected yet; public visibility does not grant unrestricted reuse of the software.
+The bundled map derives from OpenStreetMap and is separate from both the software code and the Kartverket height grid. See [data/README.md](data/README.md). © OpenStreetMap contributors, ODbL 1.0. © Kartverket (height data). Three.js is distributed separately under its MIT license. No license for the original Vinevo software has been selected yet; public visibility does not grant unrestricted reuse of the software.
 
 ## Participate
 Use GitHub Issues to report bugs or propose improvements. Submit changes through pull requests. Avoid uploading private information, copyrighted game assets, restricted map data or photos without the required rights. We will agree on contribution and software licensing terms before accepting substantial outside contributions.

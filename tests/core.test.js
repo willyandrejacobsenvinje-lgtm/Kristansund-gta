@@ -13,3 +13,21 @@ test('bundled Kristiansund snapshot decodes and has a safe spawn',()=>{
  const map=parseMap(data);assert.equal(map.roads.length,568);assert.equal(map.buildings.length,2492);
  const s=spawnPoint(map);assert.equal(makeCollisionIndex(map.buildings)(s.x,s.z),false);
 });
+
+import {makeElevationSampler,vehicleTerrainPose} from '../src/core.js';
+test('elevation sampler interpolates and clamps outside grid',()=>{
+ const h=makeElevationSampler({width:2,height:2,originX:0,originZ:0,stepX:10,stepZ:10,values:[0,10,20,30]});
+ assert.equal(h(5,5),15);assert.equal(h(-1,-1),0);assert.equal(h(100,100),30);
+ assert.equal(makeElevationSampler(null)(123,456),0);
+});
+test('vehicle terrain pose follows a slope',()=>{
+ const h=(x,z)=>-z/10;
+ const p=vehicleTerrainPose({x:0,z:-50,yaw:0},h);
+ assert.ok(p.pitch>0);assert.equal(p.y,5.16);assert.ok(Math.abs(p.roll)<1e-9);
+});
+test('Kartverket elevation grid covers full map and includes hills',()=>{
+ const e=JSON.parse(gunzipSync(readFileSync(new URL('../data/kristiansund-elevation.json.gz',import.meta.url))));
+ const h=makeElevationSampler(e);
+ assert.equal(e.values.length,53361);assert.ok(Math.max(...e.values)>70);assert.ok(h(0,0)>0);
+ assert.ok(e.originX<=-1149.99&&e.originX+e.stepX*(e.width-1)>=1149.99);
+});

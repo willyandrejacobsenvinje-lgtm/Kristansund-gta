@@ -7,12 +7,12 @@ const wallMaterials=palette.map(c=>new THREE.MeshStandardMaterial({color:c,rough
 const waterMaterial=new THREE.MeshStandardMaterial({color:0x355e71,roughness:.62,side:THREE.DoubleSide});
 const terrainMaterial=new THREE.MeshStandardMaterial({color:0x778b70,roughness:1});
 const meshFromPositions=(positions,material)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();return new THREE.Mesh(g,material);};
-function strip(out,a,b,w,y){
+function strip(out,a,b,w,y,heightAt){
  const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);if(d<.05)return;
  const x=-dz/d*w/2,z=dx/d*w/2;
- const A=[a.x+x,y,a.z+z],B=[a.x-x,y,a.z-z],C=[b.x+x,y,b.z+z],D=[b.x-x,y,b.z-z];out.push(...A,...C,...B,...C,...D,...B);
+ const p=(x,z)=>[x,heightAt(x,z)+y,z];const A=p(a.x+x,a.z+z),B=p(a.x-x,a.z-z),C=p(b.x+x,b.z+z),D=p(b.x-x,b.z-z);out.push(...A,...C,...B,...C,...D,...B);
 }
-function circle(out,p,r,y){for(let i=0;i<8;i++){const a=i*Math.PI/4,b=(i+1)*Math.PI/4;out.push(p.x,y,p.z,p.x+Math.cos(b)*r,y,p.z+Math.sin(b)*r,p.x+Math.cos(a)*r,y,p.z+Math.sin(a)*r);}}
+function circle(out,p,r,y,heightAt){const vertex=(x,z)=>[x,heightAt(x,z)+y,z];for(let i=0;i<8;i++){const a=i*Math.PI/4,b=(i+1)*Math.PI/4;out.push(...vertex(p.x,p.z),...vertex(p.x+Math.cos(b)*r,p.z+Math.sin(b)*r),...vertex(p.x+Math.cos(a)*r,p.z+Math.sin(a)*r));}}
 function shape(points){
  const s=new THREE.Shape();points.forEach((p,i)=>i?s.lineTo(p.x,-p.z):s.moveTo(p.x,-p.z));s.closePath();return s;
 }
@@ -29,20 +29,20 @@ function landTexture(map){
  }
  ctx.putImageData(img,0,0);const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
-export function createWorld(map){
+export function createWorld(map,heightAt=()=>0){
  const g=new THREE.Group();
  const tex=map.real?landTexture(map):null;
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(2300,2300),tex?new THREE.MeshStandardMaterial({map:tex,roughness:.95}):terrainMaterial);
- ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;g.add(ground);
- for(const w of map.waters){try{const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape(w.points)),waterMaterial);mesh.rotation.x=-Math.PI/2;mesh.position.y=.025;g.add(mesh);}catch{}}
+ const terrain=new THREE.PlaneGeometry(2300,2300,230,230);terrain.rotateX(-Math.PI/2);const terrainPos=terrain.attributes.position;for(let i=0;i<terrainPos.count;i++)terrainPos.setY(i,heightAt(terrainPos.getX(i),terrainPos.getZ(i)));terrain.computeVertexNormals();const ground=new THREE.Mesh(terrain,tex?new THREE.MeshStandardMaterial({map:tex,roughness:.95}):terrainMaterial);
+ ground.receiveShadow=true;g.add(ground);
+ for(const w of map.waters){try{const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape(w.points)),waterMaterial);mesh.geometry.rotateX(-Math.PI/2);const p=mesh.geometry.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i))+.025);mesh.geometry.computeVertexNormals();g.add(mesh);}catch{}}
  const roads=[],marks=[];
- for(const r of map.roads){for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];strip(roads,a,b,r.width,.055);circle(roads,b,r.width/2,.055);
- if(r.width>=7){const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);for(let m=3;m<d-1;m+=11){const t=m/d,u=Math.min(d,m+4)/d;strip(marks,{x:a.x+dx*t,z:a.z+dz*t},{x:a.x+dx*u,z:a.z+dz*u},.12,.067);}}
+ for(const r of map.roads){for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i];const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(d/3));for(let j=0;j<steps;j++){const t=j/steps,u=(j+1)/steps;strip(roads,{x:a.x+dx*t,z:a.z+dz*t},{x:a.x+dx*u,z:a.z+dz*u},r.width,.15,heightAt);}circle(roads,b,r.width/2,.15,heightAt);
+ if(r.width>=7){for(let m=3;m<d-1;m+=11){const t=m/d,u=Math.min(d,m+4)/d;strip(marks,{x:a.x+dx*t,z:a.z+dz*t},{x:a.x+dx*u,z:a.z+dz*u},.12,.18,heightAt);}}
  }}
  if(roads.length)g.add(meshFromPositions(roads,roadMaterial));if(marks.length)g.add(meshFromPositions(marks,markMaterial));
  // Batch building geometry by material for mobile-friendly draw-call count.
  const groups=palette.map(()=>[]);
- for(const b of map.buildings){try{const geo=new THREE.ExtrudeGeometry(shape(b.points),{depth:b.height,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);const pos=geo.attributes.position.array;let index=Math.abs(b.id||0)%palette.length;for(let i=0;i<pos.length;i++)groups[index].push(pos[i]);geo.dispose();}catch{}}
+ for(const b of map.buildings){try{const heights=b.points.map(p=>heightAt(p.x,p.z)),lo=Math.min(...heights),hi=Math.max(...heights);const geo=new THREE.ExtrudeGeometry(shape(b.points),{depth:b.height+hi-lo+.2,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);geo.translate(0,lo-.2,0);const pos=geo.attributes.position.array;let index=Math.abs(b.id||0)%palette.length;for(let i=0;i<pos.length;i++)groups[index].push(pos[i]);geo.dispose();}catch{}}
  groups.forEach((p,i)=>{if(p.length)g.add(meshFromPositions(p,wallMaterials[i]));});return g;
 }
 export function disposeWorld(world){world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material?.map&&o.material!==terrainMaterial){o.material.map.dispose();o.material.dispose();}});}

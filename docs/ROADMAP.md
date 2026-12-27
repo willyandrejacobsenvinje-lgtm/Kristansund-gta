@@ -8,7 +8,7 @@
 - [ ] Browser playtest by contributors
 
 ## 0.2 — Better geography
-- [ ] Import permitted terrain elevation data from Kartverket / Geonorge
+- [x] Import permitted Kartverket terrain elevation data (10 m game grid)
 - [ ] Accurate land/water polygons, bridge and tunnel layers
 - [ ] Building heights/roofs/material tags, validated hand-authored corrections
 - [ ] Tile loading / level-of-detail and performance metrics

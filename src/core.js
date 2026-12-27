@@ -53,3 +53,23 @@ export function makeCollisionIndex(buildings,cellSize=40){
  for(let i=Math.floor(minX/cellSize);i<=Math.floor(maxX/cellSize);i++)for(let j=Math.floor(minZ/cellSize);j<=Math.floor(maxZ/cellSize);j++){const k=i+':'+j;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(b.points);}}
  return (x,z)=>{for(const [dx,dz] of [[0,0],[.9,0],[-.9,0],[0,.9],[0,-.9]]){const xx=x+dx,zz=z+dz;const polys=cells.get(Math.floor(xx/cellSize)+':'+Math.floor(zz/cellSize))||[];if(polys.some(p=>pointInPolygon(xx,zz,p)))return true;}return false;};
 }
+
+// Sample the bundled ground elevation grid using bilinear interpolation in local metres.
+// A flat test world has an explicit zero-height sampler.
+export function makeElevationSampler(e){
+ if(!e)return Object.assign(()=>0,{real:false});
+ const {width,height,originX,originZ,stepX,stepZ,values}=e;
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||!Number.isFinite(originX)||!Number.isFinite(originZ)||!(stepX>0)||!(stepZ>0)||!Array.isArray(values)||values.length!==width*height||!values.every(Number.isFinite))throw Error('Invalid terrain dataset');
+ const sample=(x,z)=>{
+  const u=Math.max(0,Math.min(width-1,(x-originX)/stepX)),v=Math.max(0,Math.min(height-1,(z-originZ)/stepZ));
+  const i=Math.min(width-2,Math.floor(u)),j=Math.min(height-2,Math.floor(v)),a=u-i,b=v-j;
+  return (1-b)*((1-a)*values[j*width+i]+a*values[j*width+i+1])+b*((1-a)*values[(j+1)*width+i]+a*values[(j+1)*width+i+1]);
+ };
+ return Object.assign(sample,{real:true,width,height,originX,originZ,stepX,stepZ});
+}
+export function vehicleTerrainPose(state,heightAt){
+ const fx=Math.sin(state.yaw),fz=-Math.cos(state.yaw),rx=Math.cos(state.yaw),rz=Math.sin(state.yaw);
+ const pitch=Math.atan2(heightAt(state.x+fx*1.3,state.z+fz*1.3)-heightAt(state.x-fx*1.3,state.z-fz*1.3),2.6);
+ const roll=Math.atan2(heightAt(state.x+rx*.85,state.z+rz*.85)-heightAt(state.x-rx*.85,state.z-rz*.85),1.7);
+ return {y:heightAt(state.x,state.z)+.16,pitch:Math.max(-.5,Math.min(.5,pitch)),roll:Math.max(-.4,Math.min(.4,roll))};
+}
