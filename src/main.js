@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import {parseMap,demoMap,spawnPoint,updateVehicle,makeCollisionIndex,makeElevationSampler,vehicleTerrainPose,cameraView,driveStep,automaticGear} from './core.js?v=0.4.3';
-import {createWorld,disposeWorld,createCar} from './render.js?v=0.4.3';
-import {createNavigation} from './navigation.js?v=0.4.3';
-import {createLookControl} from './look.js?v=0.4.3';
-import {normalizeKey,createKeyboardState} from './keyboard.js?v=0.4.3';
+import {parseMap,demoMap,spawnPoint,updateVehicle,makeCollisionIndex,makeElevationSampler,vehicleTerrainPose,cameraView,driveStep,automaticGear} from './core.js?v=0.4.4';
+import {createWorld,disposeWorld,createCar} from './render.js?v=0.4.4';
+import {createNavigation} from './navigation.js?v=0.4.4';
+import {createLookControl} from './look.js?v=0.4.4';
+import {normalizeKey,createKeyboardState} from './keyboard.js?v=0.4.4';
 
 const $=id=>document.getElementById(id),status=$('map-status'),source=$('source'),nav=createNavigation();
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xafd0e1);$('view').appendChild(renderer.domElement);renderer.domElement.tabIndex=0;renderer.domElement.setAttribute('aria-label','Spillområde med tastaturkontroll');renderer.domElement.addEventListener('pointerdown',()=>renderer.domElement.focus({preventScroll:true}));
@@ -18,8 +18,9 @@ function refreshInput(keyboardState={}){
  for(const el of hudKeys)el.classList.toggle('down',!!input[el.dataset.keyStatus]);
 }
 const keys=createKeyboardState(refreshInput);
-let world,map,state,collision,heightAt=makeElevationSampler(null),mode=0,last=performance.now(),loadBusy=false,blocked=false,lastFrame=performance.now(),frameError=null;
-function reset(){clearInput();mouseLook.reset();blocked=false;$('drive-status').textContent='';state={...spawnPoint(map),speed:0};const y=heightAt(state.x,state.z);camera.position.set(state.x,y+8,state.z+15);car.position.set(state.x,y+.16,state.z);}
+let world,map,state,collision,heightAt=makeElevationSampler(null),mode=0,loadBusy=false,blocked=false;
+let lastSim=performance.now(),lastRender=performance.now(),lastFrame=performance.now(),lastSimTick=performance.now(),simError=null,renderError=null,navError=null,simTicks=0,renderFrames=0,statsAt=performance.now(),testUntil=0,renderRunning=false;
+function reset(){clearInput();mouseLook.reset();blocked=false;testUntil=0;lastSim=performance.now();$('drive-status').textContent='';state={...spawnPoint(map),speed:0};const y=heightAt(state.x,state.z);camera.position.set(state.x,y+8,state.z+15);car.position.set(state.x,y+.16,state.z);}
 function loadWorld(newMap,elevation=null){heightAt=makeElevationSampler(elevation);if(world){scene.remove(world);disposeWorld(world);}map=newMap;world=createWorld(map,heightAt);scene.add(world);collision=makeCollisionIndex(map.buildings);reset();source.textContent=map.source;status.textContent=map.real?map.roads.length+' veiforløp · '+map.buildings.length+' bygninger. '+(heightAt.real?'Kartverket-høyder (10 m).':'Flatt terreng. '):'Fiktivt testområde. Last ekte Kristiansund.';nav.setMap(map,world.children[0]?.material?.map?.image);nav.update(state,performance.now(),true);}
 function clearInput(){Object.keys(touchInput).forEach(k=>touchInput[k]=false);keys.clear();document.querySelectorAll('[data-key]').forEach(b=>b.classList.remove('active'));}
 function handleDown(e){
@@ -29,7 +30,7 @@ function handleDown(e){
  // Text and file inputs retain their ordinary keyboard behavior.
  if(e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;
  if(key==='KeyW'||key==='ArrowUp'){touchInput.brake=false;touchInput.handbrake=false;touchInput.reverse=false;touchInput.backward=false;}
- if(keys.set(e,true)){e.preventDefault();return;}
+ if(keys.set(e,true)){testUntil=0;e.preventDefault();return;}
  if(e.repeat)return;
  if(key==='KeyC'){e.preventDefault();switchCamera();}
  else if(key==='KeyR'){e.preventDefault();reset();}
@@ -39,7 +40,7 @@ function handleUp(e){if(keys.set(e,false))e.preventDefault();}
 window.addEventListener('keydown',handleDown,{capture:true});
 window.addEventListener('keyup',handleUp,{capture:true});
 window.addEventListener('blur',clearInput);document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)clearInput();});document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
-document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const stop=()=>{touchInput[k]=false;refreshInput(keys.read());b.classList.remove('active');};b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);touchInput[k]=true;refreshInput(keys.read());b.classList.add('active');});['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,stop));});
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const stop=()=>{touchInput[k]=false;refreshInput(keys.read());b.classList.remove('active');};b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);testUntil=0;touchInput[k]=true;refreshInput(keys.read());b.classList.add('active');});['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,stop));});
 function switchCamera(){mouseLook.reset();mode=(mode+1)%3;$('camera').textContent=['Kamera','Ovenfra','Panser'][mode];}
 $('camera').onclick=switchCamera;$('reset').onclick=reset;
 async function fetchGzipJson(url){
@@ -66,22 +67,53 @@ $('load-map').onclick=bundledMap;
 $('map-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{loadWorld(parseMap(JSON.parse(await f.text())));}catch(err){status.textContent=err.message;}e.target.value='';};
 loadWorld(demoMap());bundledMap();
 const target=new THREE.Vector3(),look=new THREE.Vector3();
-function render(now){
- const elapsed=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
+const speedDisplay=$('speed'),gearDisplay=$('gear'),speedBar=$('speed-bar'),driveStatus=$('drive-status'),motorStatus=$('motor-status');
+$('test-drive').onclick=()=>{reset();testUntil=performance.now()+2000;driveStatus.textContent='Testkjøring: gass i 2 sekunder';};
+function showStatus(effectiveInput){
+ const kmh=Math.round(Math.abs(state.speed)*3.6);speedDisplay.textContent=kmh;gearDisplay.textContent=automaticGear(state,effectiveInput);speedBar.style.width=Math.min(100,kmh/116*100)+'%';
+ if(simError){driveStatus.textContent='Kjøremotor: '+String(simError.message||simError).slice(0,100);}
+ else if(renderError){driveStatus.textContent='3D-motor: '+String(renderError.message||renderError).slice(0,100);}
+ else if(nav.isOpen()){driveStatus.textContent='Kart åpent – kjøring pauset';}
+ else if(blocked&&(effectiveInput.forward||effectiveInput.backward||effectiveInput.reverse)){driveStatus.textContent='Blokkert – hold S for revers, eller trykk R.';}
+ else if(testUntil>performance.now()){driveStatus.textContent='Testkjøring pågår';}
+ else if(navError){driveStatus.textContent='Kartfeil: '+String(navError.message||navError).slice(0,80);}
+ else if(effectiveInput.forward&&performance.now()-lastFrame>1600){driveStatus.textContent='3D-visningen svarer ikke. Prøv å åpne direkte i Chrome eller Edge.';}
+ else{driveStatus.textContent='';}
+}
+// Physics and HUD have their own clock; a slow or stopped WebGL render no longer
+// prevents the car state and speedometer from updating.
+function simulate(){
+ if(!state)return;
+ const now=performance.now(),delta=(now-lastSim)/1000,elapsed=delta>0?Math.min(.25,delta):1/30;lastSim=now;
+ const effectiveInput=testUntil>now?{...input,forward:true,backward:false,reverse:false,brake:false,handbrake:false}:input;
  try{
   blocked=false;
   if(!nav.isOpen()){
-   // Advance physics in small substeps even if a slower browser renders infrequently.
    const steps=Math.max(1,Math.ceil(elapsed/.025)),dt=elapsed/steps;
-   for(let i=0;i<steps;i++){const result=driveStep(state,input,dt,collision);state=result.state;blocked=blocked||result.blocked;}
+   for(let i=0;i<steps;i++){const result=driveStep(state,effectiveInput,dt,collision);state=result.state;blocked=blocked||result.blocked;}
   }else{clearInput();mouseLook.unlock();state.speed=0;state.backwardHold=0;}
+  simError=null;lastSimTick=now;simTicks++;
+ }catch(error){simError=error;console.error(error);}
+ try{nav.update(state,now);navError=null;}catch(error){navError=error;}
+ showStatus(effectiveInput);
+}
+function render(){
+ renderRunning=true;
+ const now=performance.now(),elapsed=Math.min(.25,Math.max(0,(now-lastRender)/1000));lastRender=now;
+ try{
   const pose=vehicleTerrainPose(state,heightAt);car.position.set(state.x,pose.y,state.z);car.rotation.set(pose.pitch,-state.yaw,pose.roll,'YXZ');
   const view=cameraView(state,mouseLook.get(),mode,heightAt);target.set(...view.position);look.set(...view.target);
   camera.position.lerp(target,1-Math.exp(-elapsed*6));camera.lookAt(look);
-  const kmh=Math.round(Math.abs(state.speed)*3.6);$('speed').textContent=kmh;$('gear').textContent=automaticGear(state,input);$('speed-bar').style.width=Math.min(100,kmh/116*100)+'%';
-  $('drive-status').textContent=nav.isOpen()?'Kart åpent – kjøring pauset':blocked&&(input.forward||input.backward||input.reverse)?'Blokkert – hold S for revers, eller trykk R.':'';
-  nav.update(state,now);renderer.render(scene,camera);lastFrame=performance.now();requestAnimationFrame(render);
- }catch(error){frameError=error;console.error(error);$('drive-status').textContent='Spillmotor stoppet – last siden på nytt. '+String(error.message||error).slice(0,100);}
+  renderer.render(scene,camera);lastFrame=performance.now();renderFrames++;renderError=null;
+  requestAnimationFrame(render);
+ }catch(error){renderError=error;renderRunning=false;console.error(error);}
 }
-setInterval(()=>{if(!frameError&&!document.hidden&&!nav.isOpen()&&input.forward&&performance.now()-lastFrame>1800){$('drive-status').textContent='Spillbildet svarer sakte. Prøv å åpne siden direkte i Chrome eller Edge.';}},1000);
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();renderError=Error('WebGL-kontekst tapt');});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{renderError=null;if(!renderRunning)requestAnimationFrame(render);});
+setInterval(simulate,1000/30);
+setInterval(()=>{
+ const now=performance.now(),period=Math.max(.001,(now-statsAt)/1000),s=Math.round(simTicks/period),r=Math.round(renderFrames/period);
+ motorStatus.textContent='SIM '+s+' Hz · 3D '+r+' fps';simTicks=0;renderFrames=0;statsAt=now;
+ if(input.forward&&now-lastSimTick>1200){driveStatus.textContent='Kjøresimulering svarer ikke. Oppdater siden.';}
+},1000);
 requestAnimationFrame(render);window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});

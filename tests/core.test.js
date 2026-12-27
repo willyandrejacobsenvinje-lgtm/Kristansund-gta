@@ -144,3 +144,20 @@ test('stale brake does not come back after accelerator is released',()=>{
  k.set({code:'KeyS'},false);k.set({code:'KeyS',repeat:false},true);
  assert.equal(k.read().backward,true);
 });
+test('accelerator builds speed from zero even at 240, 280, 300 and 360 Hz',()=>{
+ for(const hz of [240,280,300,360,1000]){
+  let v={x:0,z:0,yaw:0,speed:0};
+  for(let i=0;i<hz;i++)v=updateVehicle(v,{forward:true},1/hz);
+  assert.ok(v.speed>5, 'No acceleration at '+hz+' Hz');
+  // Bring the vehicle to a full stop, then accelerate from rest again.
+  for(let i=0;i<hz;i++)v=updateVehicle(v,{brake:true},1/hz);
+  assert.equal(v.speed,0);
+  for(let i=0;i<hz;i++)v=updateVehicle(v,{forward:true},1/hz);
+  assert.ok(v.speed>5,'No acceleration after braking at '+hz+' Hz');
+ }
+});
+test('reverse starts from zero at ultra-high refresh after the hold delay',()=>{
+ let v={x:0,z:0,yaw:0,speed:0};
+ for(let i=0;i<360;i++)v=updateVehicle(v,{backward:true},1/360);
+ assert.ok(v.speed< -2);
+});

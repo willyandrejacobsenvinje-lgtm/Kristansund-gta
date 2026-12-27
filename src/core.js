@@ -45,7 +45,8 @@ export function updateVehicle(v,input,dt){
   let s=speed+acceleration*dt;
   if(braking&&Math.sign(s)!==Math.sign(speed))s=0;
   s*=Math.exp((braking?-.8:gas||wantsReverse?-.15:-.7)*dt);
-  s=Math.max(-8,Math.min(32,s));if(Math.abs(s)<.03)s=0;
+  s=Math.max(-8,Math.min(32,s));// Never snap tiny acceleration increments to zero at high refresh rates.
+  if(Math.abs(s)<.03&&(braking||(!gas&&!wantsReverse)))s=0;
   const steer=Number(!!input.right)-Number(!!input.left);
   const turn=steer*Math.min(1.7,Math.abs(speed)*.19)*Math.sign(speed)*(handbrake?1.65:1)*dt;
   const yaw=v.yaw+turn;

@@ -1,4 +1,4 @@
-import {nearestRoad,toLatLon,compassDirection} from './core.js?v=0.4.3';
+import {nearestRoad,toLatLon,compassDirection} from './core.js?v=0.4.4';
 
 const EXTENT=2300,HALF=EXTENT/2;
 const $=id=>document.getElementById(id);
